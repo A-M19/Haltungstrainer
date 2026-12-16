@@ -1,5 +1,9 @@
-# sensors.py - MODUL 1: Sensorik (MPU6050, optional ueber TCA9548A)
+# sensor_einlesen.py - MODUL 1: Sensorik (2x MPU6050 direkt am I2C-Bus, ohne Multiplexer)
 # Liefert pro Sensor EINEN gefilterten Neigungswinkel (vorne/hinten).
+#
+# Verdrahtung: beide MPU6050 haengen parallel an SDA/SCL.
+#   Sensor 1: AD0 an GND -> Adresse 0x68
+#   Sensor 2: AD0 an 3V3 -> Adresse 0x69
 import struct
 import time
 from math import atan2, degrees, sqrt
@@ -17,17 +21,19 @@ _IDX = {"x": 0, "y": 1, "z": 2}
 
 
 class SensorArray:
-    def __init__(self, i2c, sensors=config.SENSORS):
+    def __init__(self, i2c, addresses=config.SENSOR_ADDRS):
         if (config.AXIS_UP not in _IDX or config.AXIS_FWD not in _IDX
                 or config.AXIS_UP == config.AXIS_FWD):
             raise ValueError("AXIS_UP und AXIS_FWD: zwei verschiedene Achsen aus x, y, z")
+        if len(set(addresses)) != len(addresses):
+            raise ValueError("Jeder Sensor braucht eine eigene I2C-Adresse (0x68 / 0x69)")
         self._iu = _IDX[config.AXIS_UP]
         self._if = _IDX[config.AXIS_FWD]
         self._ig = 3 - self._iu - self._if      # Gyro-Achse: senkrecht zur Ebene
 
         self.i2c = i2c
-        self.sensors = sensors                  # Liste (mux_kanal oder None, adresse)
-        n = len(sensors)
+        self.addresses = tuple(addresses)       # I2C-Adresse je Sensor
+        n = len(self.addresses)
         self.n = n
         self.ok = [False] * n
         self.angle = [0.0] * n                  # Neigung vorne/hinten in Grad
@@ -35,18 +41,6 @@ class SensorArray:
         self._seeded = [False] * n
         self._errors = [0] * n
         self._t_last = None
-
-    # --- Multiplexer (nur mit USE_MUX) ---
-    def _select(self, ch):
-        if config.USE_MUX and ch is not None:
-            self.i2c.writeto(config.TCA_ADDR, bytes([1 << ch]))
-
-    def _deselect(self):
-        if config.USE_MUX:
-            try:
-                self.i2c.writeto(config.TCA_ADDR, b"\x00")
-            except OSError:
-                pass
 
     # --- MPU6050 ---
     def _read_raw(self, addr):
@@ -57,9 +51,14 @@ class SensorArray:
 
     def init(self):
         """Weckt alle Sensoren auf, setzt Messbereiche. Gibt ok-Liste zurueck."""
-        for i, (ch, addr) in enumerate(self.sensors):
+        found = self.i2c.scan()
+        for i, addr in enumerate(self.addresses):
+            if addr not in found:
+                print("Sensor %d (0x%02X) nicht gefunden - AD0-Pin/Verkabelung pruefen"
+                      % (i + 1, addr))
+                self.ok[i] = False
+                continue
             try:
-                self._select(ch)
                 self.i2c.writeto_mem(addr, _REG_PWR, b"\x00")    # Sleep aus
                 time.sleep_ms(10)
                 self.i2c.writeto_mem(addr, _REG_CFG, b"\x03")    # Tiefpass ca. 44 Hz
@@ -68,17 +67,15 @@ class SensorArray:
                 self.ok[i] = True
             except OSError:
                 self.ok[i] = False
-        self._deselect()
         return self.ok
 
     def calibrate_gyro(self, samples=config.GYRO_CAL_SAMPLES):
         """Gyro-Offset im Ruhezustand bestimmen (Sensoren nicht bewegen)."""
-        for i, (ch, addr) in enumerate(self.sensors):
+        for i, addr in enumerate(self.addresses):
             if not self.ok[i]:
                 continue
             s = [0.0, 0.0, 0.0]
             try:
-                self._select(ch)
                 for _ in range(samples):
                     _a, g = self._read_raw(addr)
                     for k in range(3):
@@ -87,7 +84,6 @@ class SensorArray:
                 self._bias[i] = (s[0] / samples, s[1] / samples, s[2] / samples)
             except OSError:
                 self.ok[i] = False
-        self._deselect()
 
     def update(self):
         """Alle Sensoren einmal lesen und den Winkel aktualisieren."""
@@ -96,11 +92,10 @@ class SensorArray:
         self._t_last = now
         alpha = config.ALPHA
 
-        for i, (ch, addr) in enumerate(self.sensors):
+        for i, addr in enumerate(self.addresses):
             if not self.ok[i]:
                 continue
             try:
-                self._select(ch)
                 a, g = self._read_raw(addr)
                 self._errors[i] = 0
             except OSError:
@@ -129,7 +124,6 @@ class SensorArray:
                 self.angle[i] = alpha * predicted + (1 - alpha) * acc_angle
             else:
                 self.angle[i] = predicted                   # Stoss/Bewegung: nur Gyro
-        self._deselect()
 
     def active_count(self):
         return sum(1 for o in self.ok if o)

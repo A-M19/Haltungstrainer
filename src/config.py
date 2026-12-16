@@ -16,13 +16,12 @@
 
 # --- Ausbaustufe: hier umstellen, wenn Hardware dazukommt ---
 USE_OLED = False                 # True, sobald das Display angeschlossen ist
-USE_MUX = False                  # True mit TCA9548A (8 Sensoren)
 
-# (Mux-Kanal oder None, I2C-Adresse) je Sensor
-# AKTUELL: 2 Sensoren. Sensor 2: AD0 an 3V3 (Adresse 0x69), SDA/SCL parallel zu Sensor 1.
-SENSORS = ((None, 0x68), (None, 0x69))
-# SENSORS = ((None, 0x68),)                       # nur 1 Sensor
-# SENSORS = tuple((ch, 0x68) for ch in range(8))  # 8 Sensoren, USE_MUX = True
+# I2C-Adresse je Sensor (kein Multiplexer: beide MPU6050 parallel an SDA/SCL)
+#   Sensor 1 "oben":  AD0 an GND -> 0x68
+#   Sensor 2 "unten": AD0 an 3V3 -> 0x69
+SENSOR_ADDRS = (0x68, 0x69)
+# SENSOR_ADDRS = (0x68,)                          # nur 1 Sensor
 SENSOR_NAMES = ("oben", "unten")                  # nur zur Orientierung (Position am Ruecken)
 
 # --- Achsen: Montage des Sensors am Ruecken (fuer ALLE Sensoren gleich) ---
@@ -41,7 +40,6 @@ PIN_SDA = 21
 PIN_SCL = 22
 I2C_ID = 0
 I2C_FREQ = 100_000
-TCA_ADDR = 0x70
 OLED_ADDR = 0x3C
 
 # --- Aktorik / Bedienung ---
