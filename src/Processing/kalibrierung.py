@@ -15,14 +15,22 @@ def gyro_offset_messen(sensor, anzahl=config.GYRO_CAL_SAMPLES):
     Gibt None zurueck, wenn der Sensor dabei ausfaellt."""
     summe = [0.0, 0.0, 0.0]
     gueltig = 0
-    for _ in range(anzahl):
-        messung = sensor.lesen()
-        if messung is not None:
-            _beschleunigung, drehrate = messung
-            for k in range(3):
-                summe[k] += drehrate[k]
-            gueltig += 1
-        time.sleep_ms(5)
+    versuche = 0
+    letzte_messung = time.ticks_ms()
+
+    while versuche < anzahl:
+        # Nur messen, wenn seit der letzten Messung GYRO_KAL_INTERVALL_MS vergangen sind
+        jetzt = time.ticks_ms()
+        if time.ticks_diff(jetzt, letzte_messung) >= config.GYRO_KAL_INTERVALL_MS:
+            letzte_messung = jetzt
+            versuche += 1
+
+            messung = sensor.lesen()
+            if messung is not None:
+                _beschleunigung, drehrate = messung
+                for k in range(3):
+                    summe[k] += drehrate[k]
+                gueltig += 1
 
     if gueltig == 0:
         return None

@@ -51,12 +51,14 @@ MOTOR_DUTY = 52000               # 0..65535; an Nennspannung des Motors anpassen
 LONG_PRESS_MS = 1000             # Taster laenger gedrueckt = Pause
 
 # --- Messung / Filter ---
-LOOP_MS = 20
+MESS_INTERVALL_MS = 20           # Zeitabstand zwischen zwei Messungen in der Hauptschleife
 DISPLAY_MS = 500
 ALPHA = 0.98                     # Komplementaerfilter: Anteil Gyro
 ACC_G_MIN = 0.8                  # nur wenn |a| in diesem Bereich liegt (in g),
 ACC_G_MAX = 1.2                  # wird der Beschleunigungswinkel genutzt (Stoesse ignorieren)
-GYRO_CAL_SAMPLES = 100
+GYRO_CAL_SAMPLES = 10
+GYRO_KAL_INTERVALL_MS = 5        # Zeitabstand zwischen zwei Messungen bei der Gyro-Kalibrierung
+SENSOR_AUFWACH_MS = 10           # Zeit, bis der MPU6050 nach dem Aufwecken bereit ist
 SENSOR_MAX_ERRORS = 5
 
 # --- Haltungsbewertung ---

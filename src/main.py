@@ -60,27 +60,30 @@ def main():
                 if offset is not None:
                     filt.gyro_offset = offset
 
-        # --- 3. Filter einschwingen lassen ---
-        t_letzte = time.ticks_us()
-        for _ in range(25):
-            jetzt = time.ticks_us()
-            winkel_aktualisieren(sensoren, filter_liste,
-                                 time.ticks_diff(jetzt, t_letzte) / 1e6)
-            t_letzte = jetzt
-            time.sleep_ms(config.LOOP_MS)
-        display.message("Aufrecht sitzen", "Taste kurz = Kal.")
-
-        # --- 4. Hauptschleife ---
-        last_disp = time.ticks_ms()
-        last_log = last_disp
+        # --- 3. Hauptschleife ---
+        # Die Schleife laeuft staendig durch. Die if-Abfrage prueft, ob seit
+        # der letzten Messung schon MESS_INTERVALL_MS vergangen sind - nur dann wird
+        # gemessen und ausgewertet (wie millis() beim Arduino).
+        letzte_messung = time.ticks_ms()
+        last_disp = letzte_messung
+        last_log = letzte_messung
+        einschwing_messungen = 0          # die ersten 25 Messungen: Filter einschwingen
         while True:
             t0 = time.ticks_ms()
+            vergangen = time.ticks_diff(t0, letzte_messung)
+            if vergangen < config.MESS_INTERVALL_MS:
+                continue                  # noch nicht Zeit fuer die naechste Messung
+            letzte_messung = t0
 
-            # Sensoren: auslesen + Winkel berechnen
-            jetzt = time.ticks_us()
-            winkel_aktualisieren(sensoren, filter_liste,
-                                 time.ticks_diff(jetzt, t_letzte) / 1e6)
-            t_letzte = jetzt
+            # Sensoren: auslesen + Winkel berechnen (dt in Sekunden)
+            winkel_aktualisieren(sensoren, filter_liste, vergangen / 1000)
+
+            # Filter einschwingen lassen, erst danach Haltung bewerten
+            if einschwing_messungen < 25:
+                einschwing_messungen += 1
+                if einschwing_messungen == 25:
+                    display.message("Aufrecht sitzen", "Taste kurz = Kal.")
+                continue
 
             # Taster
             ev = button.poll()
@@ -108,10 +111,6 @@ def main():
                       "dev=%.1f seg=%.1f t=%ds" % (logic.max_dev, logic.max_seg,
                                                    int(logic.bad_seconds)))
                 last_log = t0
-
-            used = time.ticks_diff(time.ticks_ms(), t0)
-            if used < config.LOOP_MS:
-                time.sleep_ms(config.LOOP_MS - used)
     finally:
         act.off()
 

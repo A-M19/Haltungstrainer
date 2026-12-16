@@ -7,6 +7,7 @@
 #   Sensor 2: AD0 an 3V3 -> Adresse 0x69
 import struct
 import time
+
 import config
 
 # Register des MPU6050 (siehe Datenblatt)
@@ -35,7 +36,14 @@ class MPU6050:
             return False
         try:
             self.i2c.writeto_mem(self.adresse, _REG_PWR, b"\x00")    # Sleep aus
-            time.sleep_ms(10)
+
+            # Pruefen, ob seit dem Aufwecken SENSOR_AUFWACH_MS vergangen sind
+            start = time.ticks_ms()
+            wach = False
+            while not wach:
+                if time.ticks_diff(time.ticks_ms(), start) >= config.SENSOR_AUFWACH_MS:
+                    wach = True
+
             self.i2c.writeto_mem(self.adresse, _REG_CFG, b"\x03")    # Tiefpass ca. 44 Hz
             self.i2c.writeto_mem(self.adresse, _REG_GYRO, b"\x00")   # +-250 Grad/s
             self.i2c.writeto_mem(self.adresse, _REG_ACC, b"\x00")    # +-2 g
