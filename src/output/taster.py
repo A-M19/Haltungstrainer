@@ -1,3 +1,10 @@
+import time
+ 
+from machine import Pin, PWM
+ 
+import config
+from logic import ALARM
+
 class Button:
     """Entprellter Taster gegen GND (interner Pull-up).
     poll() liefert beim Loslassen "short" (kurz) oder "long" (>= LONG_PRESS_MS), sonst None."""

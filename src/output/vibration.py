@@ -1,3 +1,10 @@
+import time
+ 
+from machine import Pin, PWM
+ 
+import config
+from logic import ALARM
+
 class Actuators:
     def __init__(self):
         self.motor = PWM(Pin(config.PIN_MOTOR), freq=200)

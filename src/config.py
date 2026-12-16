@@ -19,10 +19,11 @@ USE_OLED = False                 # True, sobald das Display angeschlossen ist
 USE_MUX = False                  # True mit TCA9548A (8 Sensoren)
 
 # (Mux-Kanal oder None, I2C-Adresse) je Sensor
-SENSORS = ((None, 0x68),)                       # 1 Sensor
-# SENSORS = ((None, 0x68), (None, 0x69))        # 2 Sensoren: bei Nr. 2 AD0 an 3V3
+# AKTUELL: 2 Sensoren. Sensor 2: AD0 an 3V3 (Adresse 0x69), SDA/SCL parallel zu Sensor 1.
+SENSORS = ((None, 0x68), (None, 0x69))
+# SENSORS = ((None, 0x68),)                       # nur 1 Sensor
 # SENSORS = tuple((ch, 0x68) for ch in range(8))  # 8 Sensoren, USE_MUX = True
-SENSOR_NAMES = ("C7", "Th3", "Th6", "Th9", "Th12", "L2", "L4", "S1")
+SENSOR_NAMES = ("oben", "unten")                  # nur zur Orientierung (Position am Ruecken)
 
 # --- Achsen: Montage des Sensors am Ruecken (fuer ALLE Sensoren gleich) ---
 # Die Ebene "vorne/hinten" wird von zwei Achsen aufgespannt. Die dritte Achse
