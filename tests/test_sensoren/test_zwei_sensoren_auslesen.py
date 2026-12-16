@@ -59,7 +59,15 @@ def sensor_auslesen(adresse):
     data = i2c.readfrom_mem(adresse, 0x3B, 14)
 
     # Rohdaten umwandeln
-    ax, ay, az, temp, gx, gy, gz = struct.unpack(">7h", data)
+    ax, ay, az, _, gx, gy, gz = struct.unpack(">7h", data)       # wandelt die vom MPU6050 empfangenen 14 Bytes in sieben lesbare Zahlenwerte um
+
+#Zeichen	Bedeutung
+# >	Die Bytes werden in Big-Endian-Reihenfolge interpretiert (höherwertiges Byte zuerst).
+# 7	Es werden sieben Werte umgewandelt.
+# h	Jeder Wert ist eine vorzeichenbehaftete 16-Bit-Zahl (2 Bytes).
+# weil wir die Temperatur ignorieren können, können wir _ schreiben
+
+# Zahlenwerte stammen aus dem Datenblatt
 
     # Beschleunigung umrechnen
     ax = ax / 16384
