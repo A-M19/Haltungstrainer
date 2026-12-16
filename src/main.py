@@ -1,13 +1,28 @@
-# main.py - Integration: Sensorik -> Logik -> Ausgabe
+# main.py - Integration: Sensoren -> Processing -> Output
 # Taster: kurz = Kalibrieren (aufrecht sitzen), lang = Pause an/aus
 import time
 
 from machine import I2C, Pin
 
 import config
-from sensors import SensorArray
-from logic import PostureLogic
-from outputs import make_display, Actuators, Button
+from Sensoren.sensor_einlesen import MPU6050
+from Processing.kalibrierung import gyro_offset_messen
+from Processing.winkel import WinkelFilter
+from Processing.haltungs_auswertung import PostureLogic
+from output.display import make_display
+from output.vibration import Actuators
+from output.taster import Button
+
+
+def winkel_aktualisieren(sensoren, filter_liste, dt):
+    """Jeden Sensor einmal auslesen und seinen Winkel neu berechnen."""
+    for sensor, filt in zip(sensoren, filter_liste):
+        if not sensor.ok:
+            continue
+        messung = sensor.lesen()
+        if messung is not None:
+            beschleunigung, drehrate = messung
+            filt.aktualisieren(beschleunigung, drehrate, dt)
 
 
 def main():
@@ -18,44 +33,78 @@ def main():
     display = make_display(i2c)
     act = Actuators()
     button = Button(config.PIN_BUTTON)
-    sensors = SensorArray(i2c)
     logic = PostureLogic()
 
+    # Pro Sensor: ein MPU6050 (Hardware) und ein WinkelFilter (Berechnung)
+    sensoren = [MPU6050(i2c, adresse) for adresse in config.SENSOR_ADDRS]
+    filter_liste = [WinkelFilter() for _ in sensoren]
+
+    def winkel():
+        return [f.winkel for f in filter_liste]
+
+    def sensor_ok():
+        return [s.ok for s in sensoren]
+
     try:
+        # --- 1. Sensoren starten ---
         display.message("Starte...", "Sensoren init")
-        print("Sensoren ok:", sensors.init())
+        for sensor in sensoren:
+            sensor.starten()
+        print("Sensoren ok:", sensor_ok())
 
+        # --- 2. Gyro-Offset messen ---
         display.message("Nicht bewegen!", "Gyro-Kalibr.")
-        sensors.calibrate_gyro()
+        for sensor, filt in zip(sensoren, filter_liste):
+            if sensor.ok:
+                offset = gyro_offset_messen(sensor)
+                if offset is not None:
+                    filt.gyro_offset = offset
 
-        for _ in range(25):                       # Filter einschwingen lassen
-            sensors.update()
+        # --- 3. Filter einschwingen lassen ---
+        t_letzte = time.ticks_us()
+        for _ in range(25):
+            jetzt = time.ticks_us()
+            winkel_aktualisieren(sensoren, filter_liste,
+                                 time.ticks_diff(jetzt, t_letzte) / 1e6)
+            t_letzte = jetzt
             time.sleep_ms(config.LOOP_MS)
         display.message("Aufrecht sitzen", "Taste kurz = Kal.")
 
+        # --- 4. Hauptschleife ---
         last_disp = time.ticks_ms()
         last_log = last_disp
         while True:
             t0 = time.ticks_ms()
 
-            sensors.update()                                         # Modul 1
+            # Sensoren: auslesen + Winkel berechnen
+            jetzt = time.ticks_us()
+            winkel_aktualisieren(sensoren, filter_liste,
+                                 time.ticks_diff(jetzt, t_letzte) / 1e6)
+            t_letzte = jetzt
+
+            # Taster
             ev = button.poll()
             if ev == "short":                                        # Kalibrieren
-                logic.calibrate(sensors.angle, sensors.ok)
-                print("Kalibriert:", ["%.1f" % p for p in sensors.angle])
+                logic.calibrate(winkel(), sensor_ok())
+                print("Kalibriert:", ["%.1f" % w for w in winkel()])
             elif ev == "long":                                       # Pause an/aus
                 logic.toggle_pause()
                 print("Pause:", logic.paused)
-            state = logic.evaluate(sensors.angle, sensors.ok, t0)    # Modul 2
-            act.update(state, t0)                                    # Modul 3
+
+            # Processing: Haltung bewerten
+            state = logic.evaluate(winkel(), sensor_ok(), t0)
+
+            # Output: Vibration, Display, Terminal
+            act.update(state, t0)
 
             if time.ticks_diff(t0, last_disp) >= config.DISPLAY_MS:
+                aktiv = sum(1 for ok in sensor_ok() if ok)
                 display.show(state, logic.max_dev, logic.max_seg, logic.bad_seconds,
-                             sensors.active_count(), sensors.n)
+                             aktiv, len(sensoren))
                 last_disp = t0
 
-            if time.ticks_diff(t0, last_log) >= 1000:                # Terminal-Ausgabe
-                print(state, ["%.1f" % p for p in sensors.angle],
+            if time.ticks_diff(t0, last_log) >= 1000:
+                print(state, ["%.1f" % w for w in winkel()],
                       "dev=%.1f seg=%.1f t=%ds" % (logic.max_dev, logic.max_seg,
                                                    int(logic.bad_seconds)))
                 last_log = t0

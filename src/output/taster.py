@@ -1,10 +1,9 @@
+# taster.py - MODUL 3: Taster (kurz = Kalibrieren, lang = Pause)
 import time
- 
-from machine import Pin, PWM
- 
-import config
-from logic import ALARM
 
+from machine import Pin
+
+import config
 class Button:
     """Entprellter Taster gegen GND (interner Pull-up).
     poll() liefert beim Loslassen "short" (kurz) oder "long" (>= LONG_PRESS_MS), sonst None."""

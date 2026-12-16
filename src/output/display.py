@@ -1,11 +1,7 @@
-import time
- 
-from machine import Pin, PWM
- 
+# display.py - MODUL 3: Ausgabe auf OLED oder (ohne OLED) im Terminal
 import config
-from logic import ALARM
- 
- 
+
+
 class Display:
     def __init__(self, i2c):
         import ssd1306                       # liegt in /lib auf dem ESP32

@@ -1,9 +1,9 @@
-import time
- 
+# vibration.py - MODUL 3: Vibrationsmotor (und optional Buzzer)
 from machine import Pin, PWM
- 
+
 import config
-from logic import ALARM
+from Processing.haltungs_auswertung import ALARM
+
 
 class Actuators:
     def __init__(self):

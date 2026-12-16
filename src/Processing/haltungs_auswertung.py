@@ -1,4 +1,4 @@
-# logic.py - MODUL 2: Kalibrierung, Haltungsbewertung, Zustandsautomat
+# haltungs_auswertung.py - MODUL 2: Kalibrierung, Haltungsbewertung, Zustandsautomat
 # Reine Logik, laeuft auch am PC (zum Testen ohne Hardware).
 try:
     from time import ticks_diff
