@@ -1,3 +1,6 @@
+#Überarbeiten!!!
+
+
 # winkel.py - Neigungswinkel aus Sensordaten berechnen (Komplementaerfilter)
 # Pro Sensor gibt es ein WinkelFilter-Objekt. Es berechnet EINEN Winkel:
 # Vorbeugen (+) / Zuruecklehnen (-), in Grad.

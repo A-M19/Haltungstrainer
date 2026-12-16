@@ -27,7 +27,7 @@ def gyro_offset_messen(sensor, anzahl=config.GYRO_CAL_SAMPLES):
 
             messung = sensor.lesen()
             if messung is not None:
-                _beschleunigung, drehrate = messung
+                drehrate = messung
                 for k in range(3):
                     summe[k] += drehrate[k]
                 gueltig += 1

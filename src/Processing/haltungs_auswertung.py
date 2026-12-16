@@ -1,3 +1,5 @@
+#Checken und kommentare ergänzen
+
 # haltungs_auswertung.py - MODUL 2: Kalibrierung, Haltungsbewertung, Zustandsautomat
 # Reine Logik, laeuft auch am PC (zum Testen ohne Hardware).
 try:
